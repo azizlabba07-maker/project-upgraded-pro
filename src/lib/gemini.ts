@@ -1,3 +1,4 @@
+import { orderKeysByHealth, recordKeyFailure, recordKeySuccess } from "./keyHealth";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { supabase, checkAuthStatus } from "./supabase";
 import { ADOBE_AI_PROMPT_RULES, ADOBE_VIDEO_NEGATIVE_SUFFIX, ADOBE_IMAGE_NEGATIVE_SUFFIX, ADOBE_BANNED_METADATA_TERMS, ADOBE_CATEGORIES, isSaturatedContent } from "./adobeStockCompliance";
@@ -313,7 +314,7 @@ export async function validateGeminiApiKey(key: string): Promise<{ ok: boolean; 
 
 export async function generateWithGemini(prompt: string, temperature = 1.4, image?: { base64: string; mimeType: string }, useSearch = false): Promise<string> {
   const apiKeysBase = readStoredGeminiApiKeys();
-  const apiKeys = buildRotatedKeyPool(apiKeysBase);
+  const apiKeys = orderKeysByHealth("gemini", buildRotatedKeyPool(apiKeysBase));
   if (apiKeys.length === 0) throw new Error("NO_API_KEY: No API key configured");
 
   const parts: any[] = [{ text: prompt }];
@@ -366,6 +367,7 @@ export async function generateWithGemini(prompt: string, temperature = 1.4, imag
           const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
           if (text) {
             // Move pointer to next key for round-robin distribution.
+            recordKeySuccess("gemini", apiKey);
             const absoluteNext = (getLastGeminiKeyIndex() + keyIndex + 1) % Math.max(1, apiKeysBase.length);
             setLastGeminiKeyIndex(absoluteNext);
             return text;
@@ -408,6 +410,7 @@ export async function generateWithGemini(prompt: string, temperature = 1.4, imag
                 console.warn(`Gemini server busy/limit (${msg}), trying next available key/model...`);
             }
             
+            recordKeyFailure("gemini", apiKey, error);
             shouldMoveToNextKey = true;
             break;
           }

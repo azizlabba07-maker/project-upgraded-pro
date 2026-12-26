@@ -1,6 +1,7 @@
 import { ADOBE_AI_PROMPT_RULES, ADOBE_VIDEO_NEGATIVE_SUFFIX, ADOBE_IMAGE_NEGATIVE_SUFFIX } from "@/lib/adobeStockCompliance";
 import { extractAndParseJSON, withCache, sanitizePromptOrKeywords, sanitizeStringArray } from "@/lib/sanitizer";
 import { supabase, checkAuthStatus } from "./supabase";
+import { orderKeysByHealth, recordKeyFailure, recordKeySuccess } from "./keyHealth";
 
 const OPENAI_ENDPOINT = "https://api.openai.com/v1/chat/completions";
 const OPENAI_MODEL = "gpt-4o-mini"; // Fast, cheap, and very smart option
@@ -80,8 +81,22 @@ async function callOpenAI(userPrompt: string, systemPrompt?: string, maxTokens =
   }
 
   // 2. Direct browser connection for guests
-  const key = getNextOpenAIApiKey();
-  if (!key) throw new Error("NO_OPENAI_KEY: Add your OpenAI API key in Settings");
+  const keys = orderKeysByHealth("openai", getOpenAIApiKeys());
+  if (!keys.length) throw new Error("NO_OPENAI_KEY: Add your OpenAI API key in Settings");
+  let lastError: unknown;
+  for (const key of keys) {
+    try { return await callOpenAIWithKey(key, userPrompt, systemPrompt, maxTokens); }
+    catch (error) {
+      lastError = error;
+      recordKeyFailure("openai", key, error);
+      const msg = error instanceof Error ? error.message : "";
+      if (!/AUTH_ERROR|RATE_LIMIT|API_ERROR_5/.test(msg)) throw error;
+    }
+  }
+  throw lastError;
+}
+
+async function callOpenAIWithKey(key: string, userPrompt: string, systemPrompt?: string, maxTokens = 4096): Promise<string> {
 
   const messages: any[] = [];
   if (systemPrompt) messages.push({ role: "system", content: systemPrompt });
@@ -110,6 +125,7 @@ async function callOpenAI(userPrompt: string, systemPrompt?: string, maxTokens =
   }
 
   const data = await res.json();
+  recordKeySuccess("openai", key);
   return data.choices?.[0]?.message?.content || "";
 }
 

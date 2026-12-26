@@ -10,6 +10,7 @@ export interface FreeLLMConfig {
   preferFirst: boolean;
 }
 
+import { orderKeysByHealth, recordKeyFailure, recordKeySuccess } from "./keyHealth";
 const STORAGE_KEY = "freellmapi_config";
 export const DEFAULT_FREELLM_CONFIG: FreeLLMConfig = {
   baseUrl: "http://localhost:3001/v1",
@@ -140,7 +141,7 @@ export async function generateWithFreeLLMAPI(
   const config = getFreeLLMConfig();
   if (!hasFreeLLMAPI()) throw new Error("NO_FREELLMAPI_KEY: Enable FreeLLMAPI in Settings");
   const errors: string[] = [];
-  for (const key of config.apiKeys) {
+  for (const key of orderKeysByHealth("freellmapi", config.apiKeys)) {
     try {
       const res = await freeLLMFetch("/chat/completions", config, key, {
         method: "POST",
@@ -150,11 +151,12 @@ export async function generateWithFreeLLMAPI(
       if (!res.ok) {
         const msg = data?.error?.message || data?.error || `FreeLLMAPI error ${res.status}`;
         if (res.status === 422 && String(msg).toLowerCase().includes("vision")) throw new Error(`NO_VISION_MODEL: ${msg}`);
+        recordKeyFailure("freellmapi", key, new Error(String(res.status)));
         errors.push(res.status === 429 ? `RATE_LIMIT: ${msg}` : res.status === 401 || res.status === 403 ? `AUTH_ERROR: ${msg}` : `API_ERROR_${res.status}: ${msg}`);
         continue;
       }
       const text = data?.choices?.[0]?.message?.content;
-      if (typeof text === "string" && text.trim()) return text;
+      if (typeof text === "string" && text.trim()) { recordKeySuccess("freellmapi", key); return text; }
       if (Array.isArray(text)) {
         const joined = text.map((part: any) => part?.text || "").join("").trim();
         if (joined) return joined;

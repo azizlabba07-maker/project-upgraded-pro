@@ -138,3 +138,36 @@ export function formatFileSize(bytes: number): string {
 export function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substring(2, 7);
 }
+
+export const MAX_ANALYSIS_EDGE = 1280;
+export function scaledSize(w: number, h: number, maxEdge = MAX_ANALYSIS_EDGE): { width: number; height: number } {
+  const scale = Math.min(1, maxEdge / Math.max(w, h, 1));
+  return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
+}
+
+/** Downscale an image before sending to a vision model: faster, cheaper, same metadata quality. */
+export async function downscaleImageFile(file: File): Promise<{ base64: string; mimeType: string; thumbnailUrl: string }> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const { width, height } = scaledSize(bitmap.width, bitmap.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("no canvas");
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    const thumbnailUrl = canvas.toDataURL("image/jpeg", 0.82);
+    return { base64: thumbnailUrl.split(",")[1], mimeType: "image/jpeg", thumbnailUrl };
+  } catch {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve({
+        base64: (reader.result as string).split(",")[1],
+        mimeType: file.type || "image/jpeg",
+        thumbnailUrl: reader.result as string,
+      });
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+}

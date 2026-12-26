@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { toast } from "sonner";
 import { analyzeImageForStock } from "@/lib/analyze";
-import { extractVideoFrame } from "@/lib/videoUtils";
+import { extractVideoFrame, downscaleImageFile } from "@/lib/videoUtils";
 import { exportToCsv } from "@/lib/csvExport";
 import { type AnalysisResult, type VideoFile } from "../types";
 import { copyTextSafely } from "@/lib/shared";
@@ -102,16 +102,7 @@ export default function BatchProcessor() {
               isFallback = true;
             }
           } else {
-            data = await new Promise((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve({
-                base64: (reader.result as string).split(",")[1],
-                mimeType: vid.file.type,
-                thumbnailUrl: reader.result as string
-              });
-              reader.onerror = reject;
-              reader.readAsDataURL(vid.file);
-            });
+            data = await downscaleImageFile(vid.file);
           }
 
           setVideos(prev => prev.map(v => 
