@@ -139,8 +139,10 @@ export default function ApiKeySettings() {
     try {
       const v = await validateClaudeKey(trimmed);
       setClaudeResult(v);
-      if (!v.ok) { toast.error(v.message); return; }
-      setClaudeApiKey(trimmed); toast.success("✅ تم حفظ مفتاح Claude API!");
+      if (!v.ok && !v.message.startsWith("NETWORK:")) { toast.error(v.message); return; }
+      setClaudeApiKey(trimmed);
+      if (v.ok) toast.success("✅ تم حفظ مفتاح Claude API!");
+      else toast.warning("حُفظ المفتاح، لكن تعذر التحقق منه الآن.");
     } finally { setSavingClaude(false); }
   };
 

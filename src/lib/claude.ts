@@ -6,6 +6,13 @@ import { supabase } from "./supabase";
 
 const CLAUDE_ENDPOINT = "https://api.anthropic.com/v1/messages";
 const CLAUDE_MODEL = "claude-sonnet-4-20250514";
+// Anthropic blocks direct browser calls (CORS "Failed to fetch") unless this
+// opt-in header is sent. It is only for the user's own key in their browser;
+// production should prefer the Supabase proxy.
+export const CLAUDE_BROWSER_HEADERS = {
+  "anthropic-version": "2023-06-01",
+  "anthropic-dangerous-direct-browser-access": "true",
+} as const;
 
 const CLAUDE_KEY_STORAGE = "claude_api_key";
 const CLAUDE_PROXY_URL = (import.meta as any).env?.VITE_CLAUDE_PROXY_URL as string | undefined;
@@ -88,7 +95,7 @@ async function callClaude(userPrompt: string, systemPrompt?: string, maxTokens =
     headers: {
       "Content-Type": "application/json",
       "x-api-key": key,
-      "anthropic-version": "2023-06-01",
+      ...CLAUDE_BROWSER_HEADERS,
     },
     body: JSON.stringify(body),
   });
@@ -302,7 +309,7 @@ export async function validateClaudeKey(key: string): Promise<{ ok: boolean; mes
       headers: {
         "Content-Type": "application/json",
         "x-api-key": key.trim(),
-        "anthropic-version": "2023-06-01",
+        ...CLAUDE_BROWSER_HEADERS,
       },
       body: JSON.stringify({
         model: CLAUDE_MODEL,
@@ -316,6 +323,6 @@ export async function validateClaudeKey(key: string): Promise<{ ok: boolean; mes
     if (res.status === 429) return { ok: true, message: "⚠️ المفتاح صالح لكن الحصة مستنفدة حالياً." };
     return { ok: false, message: `❌ خطأ ${res.status}: ${err?.error?.message || "خطأ غير معروف"}` };
   } catch {
-    return { ok: false, message: "تعذر الاتصال. تحقق من الشبكة." };
+    return { ok: false, message: "NETWORK: تعذر التحقق من المفتاح الآن (شبكة/CORS)، لكن سيُحفظ ويمكن تجربته." };
   }
 }
