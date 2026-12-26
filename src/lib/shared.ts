@@ -140,7 +140,7 @@ export interface PromptHistoryEntry {
   keywords?: string[];
   category: string;
   type: string;
-  engine: "gemini" | "claude" | "openai" | "local";
+  engine: "gemini" | "claude" | "openai" | "freellmapi" | "local";
   timestamp: number;
   favorite: boolean;
 }

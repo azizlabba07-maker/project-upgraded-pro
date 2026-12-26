@@ -364,6 +364,14 @@ Do NOT penalize the visualQuality score for the blank image. Set visualQuality t
     competitiveGap: parsed.competitiveGap,
     releases,
     ipConcern: releases.modelRelease || releases.propertyRelease || releases.editorialOnly || releases.copyrightConcern,
-    ipNote: releases.releaseNote || releases.avoidanceHint || ""
+    ipNote: releases.releaseNote || releases.avoidanceHint || "",
+    filename: file.name,
+    compliance: {
+      status: readiness.status === "ready" ? "safe" : readiness.status === "review" ? "warning" : "danger",
+      score: readiness.score,
+      issues: readiness.issues,
+    },
+    colorPalette: parsed.visualDNA?.colorPalette || "",
+    prompt: parsed.description || cleanTitle,
   };
 }

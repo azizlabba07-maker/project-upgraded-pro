@@ -93,7 +93,7 @@ export function sanitizePromptOrKeywords(text: string): string {
   let sanitized = text;
   const purgeRegex = new RegExp(`\\b(${ADOBE_METADATA_DEATH_LIST.join('|')})\\b`, 'gi');
   sanitized = sanitized.replace(purgeRegex, "");
-  for (const [brand, swap] of Object.entries(SMART_SWAP_MAP)) {
+  for (const [brand, swap] of Object.entries(SMART_SWAP_MAP).sort((a, b) => b[0].length - a[0].length)) {
     const regex = new RegExp(`\\b${brand}\\b`, 'gi');
     sanitized = sanitized.replace(regex, swap);
   }

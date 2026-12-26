@@ -61,6 +61,10 @@ export interface AnalysisResult {
   releases?: ReleaseInfo;
   ipConcern: boolean;
   ipNote: string;
+  filename?: string;
+  compliance?: { status: "safe" | "warning" | "danger"; score: number; issues: string[] };
+  colorPalette?: string;
+  prompt?: string;
 }
 
 // For compatibility with older code that might import ImageAnalysisResult

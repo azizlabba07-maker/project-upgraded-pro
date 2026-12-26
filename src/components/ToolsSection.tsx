@@ -5,7 +5,7 @@ import { type ImageAnalysisResult } from "../types";
 import { generateClaudeKeywords, hasClaudeKey } from "@/lib/claude";
 import { trackAiMetric } from "@/lib/aiMetrics";
 import { saveNote, getNotes, deleteNote } from "@/lib/storage";
-import { sanitizeForExport, sanitizeKeywordsForExport } from "@/lib/sanitizer";
+import { exportToCsv } from "@/lib/csvExport";
 import { toast } from "sonner";
 
 export default function ToolsSection() {
@@ -97,27 +97,10 @@ export default function ToolsSection() {
   }, []);
 
   const exportToCSV = () => {
-    if (imageResults.length === 0) {
-      toast.error("لا توجد بيانات للتصدير");
-      return;
-    }
-    
-    let csv = "Filename,Title,Keywords,Category,Releases\\n";
-    imageResults.forEach(res => {
-      const escapedTitle = sanitizeForExport(res.title).replace(/"/g, '""');
-      const escapedKeywords = sanitizeKeywordsForExport(res.keywords).join(",").replace(/"/g, '""');
-      csv += `"${res.filename}","${escapedTitle}","${escapedKeywords}","",\n`;
-    });
-
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", `adobe_stock_metadata_${Date.now()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("تم التصدير بنجاح! جاهز للرفع إلى Adobe Stock 🚀");
+    if (imageResults.length === 0) { toast.error("لا توجد بيانات للتصدير"); return; }
+    const issues = exportToCsv(imageResults);
+    if (issues.length) toast.warning(`صُدّر CSV رسمي مع ${issues.length} تنبيه: ${issues[0]}`);
+    else toast.success("تم تصدير CSV Adobe الرسمي بنجاح 🚀");
   };
 
   const handleKeywords = async () => {

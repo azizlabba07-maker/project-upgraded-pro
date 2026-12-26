@@ -1,10 +1,10 @@
-interface SkeletonProps {
+interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
   className?: string;
   variant?: "text" | "card" | "circle" | "chart";
   lines?: number;
 }
 
-export default function Skeleton({ className = "", variant = "text", lines = 1 }: SkeletonProps) {
+export default function Skeleton({ className = "", variant = "text", lines = 1, ...rest }: SkeletonProps) {
   if (variant === "card") {
     return (
       <div className={`rounded-2xl border border-white/5 bg-white/[0.02] p-5 space-y-4 ${className}`}>
@@ -38,7 +38,7 @@ export default function Skeleton({ className = "", variant = "text", lines = 1 }
   }
 
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div className={`space-y-2 ${className}`} {...rest}>
       {Array.from({ length: lines }).map((_, i) => (
         <div
           key={i}

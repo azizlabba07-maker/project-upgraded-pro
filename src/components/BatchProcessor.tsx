@@ -219,8 +219,9 @@ export default function BatchProcessor() {
         toast.success(`✅ تنوع الدفعة ممتاز (${diversity.averageOverlap}% تشابه متوسط)`);
       }
 
-      exportToCsv(results);
-      toast.success("تم تصدير ملف CSV بنجاح 📥");
+      const csvIssues = exportToCsv(results);
+      if (csvIssues.length) toast.warning(`صُدّر CSV رسمي مع ${csvIssues.length} تنبيه: ${csvIssues[0]}`);
+      else toast.success("تم تصدير CSV Adobe الرسمي بنجاح 📥");
     });
   };
 

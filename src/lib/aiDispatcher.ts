@@ -2,6 +2,7 @@ import { generateGeminiStockPrompts, getAIMarketAnalysis as getGeminiMarketAnaly
 import { generateOpenAIStockPrompts, getOpenAIMarketAnalysis, hasOpenAIKey, generateWithOpenAI } from "./openai";
 import { trackAiMetric } from "./aiMetrics";
 import { generateWithFreeLLMAPI, getFreeLLMConfig, hasFreeLLMAPI } from "./freellmapi";
+import { generateStockPrompts as generateClaudePrompts, getClaudeMarketAnalysis, hasClaudeKey } from "./claude";
 import { addToPromptHistory } from "./shared";
 import { saveToPromptMemory } from "./promptMemory";
 import Cache from "./Cache";
