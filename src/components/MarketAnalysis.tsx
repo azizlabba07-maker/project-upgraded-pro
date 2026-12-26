@@ -144,8 +144,7 @@ export default function MarketAnalysis() {
         setLastRefresh(new Date().toLocaleTimeString("ar-EG"));
         return;
       }
-      setTrends((prev) => pulseLocalTrends(prev));
-      setLastRefresh(new Date().toLocaleTimeString("ar-EG"));
+      // No backend data: keep labelled estimates unchanged, never jitter them.
     }, ms);
     return () => window.clearInterval(id);
   }, [autoPulse, pulseSeconds, refreshing, analyzing]);

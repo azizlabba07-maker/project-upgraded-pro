@@ -178,7 +178,7 @@ export default function Dashboard() {
         prob: `${Math.min(98, t.profitability + 5)}%`,
       })));
 
-      toast.success("🔄 تم تحديث التراندات بنجاح من بيانات حية!");
+      toast.success("🔄 تم تحديث التراندات (تقدير AI بمصادر بحث، راجع التاريخ والمصدر).");
       
       // Update Oracle too
       setOracleLoading(true);
@@ -283,7 +283,7 @@ export default function Dashboard() {
           </div>
           <p className="text-[10px] text-secondary font-mono flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-primary/40 animate-ping" />
-            تحديث حي: {new Date().toLocaleTimeString()} • 2025-2026 Forecast
+            آخر تحديث: {new Date().toLocaleTimeString()} • تقديرات 2025-2026
           </p>
         </div>
         <button
@@ -291,7 +291,7 @@ export default function Dashboard() {
           disabled={refreshing}
           className="gradient-primary text-primary-foreground px-4 py-2 rounded-md font-mono text-xs font-semibold hover:scale-105 transition-all disabled:opacity-50 flex items-center gap-2"
         >
-          {refreshing ? "⏳ جاري التحديث..." : "🔄 تحديث حي من الإنترنت"}
+          {refreshing ? "⏳ جاري التحديث..." : "🔄 تحديث التراندات"}
         </button>
         <button
           onClick={() => {

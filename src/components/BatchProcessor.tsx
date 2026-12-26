@@ -8,6 +8,7 @@ import { copyTextSafely } from "@/lib/shared";
 import { hasAnyApiKey } from "@/lib/gemini";
 import { MAX_QUEUE_ATTEMPTS, QUEUE_CONCURRENCY, isTransientQueueError, persistQueueJobs, queueRetryDelayMs, recoverPersistedJobs, sleepUnlessCancelled } from "@/lib/metadataQueue";
 import { validateBatchDiversity } from "@/lib/adobeStockCompliance";
+import { loadQueueJobs, saveQueueJobs } from "@/lib/queueDb";
 
 // Modular Components
 import DropZone from "./DropZone";
@@ -47,9 +48,19 @@ export default function BatchProcessor() {
   
   const progressPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
-  // Persist results
+  // Restore from IndexedDB (frames included); localStorage was only the seed.
   useEffect(() => {
-    persistQueueJobs("batch_processor_results_v2", videos);
+    loadQueueJobs()
+      .then((saved) => { if (saved.length) setVideos(recoverPersistedJobs(saved)); })
+      .catch(() => { /* keep localStorage seed */ });
+  }, []);
+
+  // Persist to IndexedDB; localStorage checkpoint as fallback.
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      saveQueueJobs(videos).catch(() => persistQueueJobs("batch_processor_results_v2", videos));
+    }, 300);
+    return () => window.clearTimeout(id);
   }, [videos]);
 
   const handleFilesSelected = useCallback(async (files: File[]) => {
