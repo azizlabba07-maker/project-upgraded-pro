@@ -4,6 +4,7 @@
 export interface FreeLLMConfig {
   baseUrl: string;
   apiKey: string;
+  apiKeys: string[];
   model: string;
   enabled: boolean;
   preferFirst: boolean;
@@ -13,6 +14,7 @@ const STORAGE_KEY = "freellmapi_config";
 export const DEFAULT_FREELLM_CONFIG: FreeLLMConfig = {
   baseUrl: "http://localhost:3001/v1",
   apiKey: "",
+  apiKeys: [],
   model: "auto",
   enabled: false,
   preferFirst: true,
@@ -33,20 +35,28 @@ export function normalizeFreeLLMBaseUrl(value: string): string {
   return url.toString().replace(/\/$/, "");
 }
 
+export function parseFreeLLMKeys(text: string): string[] {
+  return [...new Set(text.split(/[\s,;]+/).map((k) => k.trim()).filter(Boolean))].slice(0, 25);
+}
+
 export function getFreeLLMConfig(): FreeLLMConfig {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-    return { ...DEFAULT_FREELLM_CONFIG, ...saved };
+    const merged = { ...DEFAULT_FREELLM_CONFIG, ...saved };
+    const apiKeys = parseFreeLLMKeys([...(merged.apiKeys || []), merged.apiKey || ""].join("\n"));
+    return { ...merged, apiKeys, apiKey: apiKeys[0] || "" };
   } catch {
     return { ...DEFAULT_FREELLM_CONFIG };
   }
 }
 
 export function setFreeLLMConfig(config: FreeLLMConfig): FreeLLMConfig {
+  const apiKeys = parseFreeLLMKeys([...(config.apiKeys || []), config.apiKey || ""].join("\n"));
   const clean = {
     ...config,
     baseUrl: normalizeFreeLLMBaseUrl(config.baseUrl || DEFAULT_FREELLM_CONFIG.baseUrl),
-    apiKey: config.apiKey.trim(),
+    apiKeys,
+    apiKey: apiKeys[0] || "",
     model: config.model.trim() || "auto",
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
@@ -59,7 +69,7 @@ export function clearFreeLLMConfig(): void {
 
 export function hasFreeLLMAPI(): boolean {
   const c = getFreeLLMConfig();
-  return c.enabled && Boolean(c.apiKey && c.baseUrl);
+  return c.enabled && Boolean(c.apiKeys.length && c.baseUrl);
 }
 
 export function buildFreeLLMRequest(
@@ -82,7 +92,7 @@ export function buildFreeLLMRequest(
   };
 }
 
-async function freeLLMFetch(path: string, config: FreeLLMConfig, init: RequestInit = {}): Promise<Response> {
+async function freeLLMFetch(path: string, config: FreeLLMConfig, apiKey: string, init: RequestInit = {}): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 90_000);
   try {
@@ -91,7 +101,7 @@ async function freeLLMFetch(path: string, config: FreeLLMConfig, init: RequestIn
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${config.apiKey.trim()}`,
+        Authorization: `Bearer ${apiKey.trim()}`,
         ...(init.headers || {}),
       },
     });
@@ -106,17 +116,20 @@ async function freeLLMFetch(path: string, config: FreeLLMConfig, init: RequestIn
 }
 
 export async function validateFreeLLMAPI(config: FreeLLMConfig): Promise<{ ok: boolean; message: string }> {
-  if (!config.apiKey.trim()) return { ok: false, message: "أدخل المفتاح الموحد أولاً." };
-  try {
-    const res = await freeLLMFetch("/models", config);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) return { ok: false, message: `❌ FreeLLMAPI ${res.status}: ${data?.error?.message || data?.error || "فشل الاتصال"}` };
-    const models = Array.isArray(data?.data) ? data.data : [];
-    const vision = models.filter((m: any) => m?.supports_vision || m?.supportsVision).length;
-    return { ok: true, message: `✅ متصل — ${models.length} نموذجاً${vision ? `، منها ${vision} Vision` : ""}.` };
-  } catch (error) {
-    return { ok: false, message: `❌ ${error instanceof Error ? error.message : "تعذر الاتصال"}` };
+  const keys = parseFreeLLMKeys([...(config.apiKeys || []), config.apiKey || ""].join("\n"));
+  if (!keys.length) return { ok: false, message: "أدخل مفتاحاً واحداً على الأقل أولاً." };
+  let ok = 0; let models = 0; let lastError = "";
+  for (const key of keys) {
+    try {
+      const res = await freeLLMFetch("/models", config, key);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) { ok++; models = Math.max(models, Array.isArray(data?.data) ? data.data.length : 0); }
+      else lastError = `${res.status}: ${data?.error?.message || data?.error || "فشل الاتصال"}`;
+    } catch (error) { lastError = error instanceof Error ? error.message : "تعذر الاتصال"; }
   }
+  return ok
+    ? { ok: true, message: `✅ ${ok}/${keys.length} مفاتيح صالحة — ${models} نموذجاً.` }
+    : { ok: false, message: `❌ لا مفتاح صالحاً (${keys.length}). ${lastError}` };
 }
 
 export async function generateWithFreeLLMAPI(
@@ -126,27 +139,34 @@ export async function generateWithFreeLLMAPI(
 ): Promise<string> {
   const config = getFreeLLMConfig();
   if (!hasFreeLLMAPI()) throw new Error("NO_FREELLMAPI_KEY: Enable FreeLLMAPI in Settings");
-  const res = await freeLLMFetch("/chat/completions", config, {
-    method: "POST",
-    body: JSON.stringify(buildFreeLLMRequest(config, prompt, temperature, image)),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = data?.error?.message || data?.error || `FreeLLMAPI error ${res.status}`;
-    if (res.status === 401 || res.status === 403) throw new Error(`AUTH_ERROR: ${msg}`);
-    if (res.status === 429) throw new Error(`RATE_LIMIT: ${msg}`);
-    if (res.status === 422 && String(msg).toLowerCase().includes("vision")) {
-      throw new Error(`NO_VISION_MODEL: ${msg}`);
+  const errors: string[] = [];
+  for (const key of config.apiKeys) {
+    try {
+      const res = await freeLLMFetch("/chat/completions", config, key, {
+        method: "POST",
+        body: JSON.stringify(buildFreeLLMRequest(config, prompt, temperature, image)),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message || data?.error || `FreeLLMAPI error ${res.status}`;
+        if (res.status === 422 && String(msg).toLowerCase().includes("vision")) throw new Error(`NO_VISION_MODEL: ${msg}`);
+        errors.push(res.status === 429 ? `RATE_LIMIT: ${msg}` : res.status === 401 || res.status === 403 ? `AUTH_ERROR: ${msg}` : `API_ERROR_${res.status}: ${msg}`);
+        continue;
+      }
+      const text = data?.choices?.[0]?.message?.content;
+      if (typeof text === "string" && text.trim()) return text;
+      if (Array.isArray(text)) {
+        const joined = text.map((part: any) => part?.text || "").join("").trim();
+        if (joined) return joined;
+      }
+      errors.push("EMPTY_FREELLMAPI_RESPONSE");
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.startsWith("NO_VISION_MODEL")) throw error;
+      errors.push(msg);
     }
-    throw new Error(`API_ERROR_${res.status}: ${msg}`);
   }
-  const text = data?.choices?.[0]?.message?.content;
-  if (typeof text === "string" && text.trim()) return text;
-  if (Array.isArray(text)) {
-    const joined = text.map((p: any) => p?.text || "").join("").trim();
-    if (joined) return joined;
-  }
-  throw new Error("EMPTY_FREELLMAPI_RESPONSE: لم يتم الحصول على رد");
+  throw new Error(errors.join(" | ") || "EMPTY_FREELLMAPI_RESPONSE: لم يتم الحصول على رد");
 }
 
 export interface FreeLLMPreset {
@@ -169,10 +189,6 @@ export const FREELLM_PRESETS: FreeLLMPreset[] = [
     keyUrl: "https://aistudio.google.com/app/apikey", note: "Vision قوي، بلا بطاقة" },
   { id: "openrouter", name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", model: "nvidia/nemotron-3.5-super-vl:free",
     keyUrl: "https://openrouter.ai/keys", note: "Vision مجاني، حد يومي منخفض" },
-  { id: "kilo", name: "Kilo Code", baseUrl: "https://api.kilo.ai/api/gateway", model: "nvidia/nemotron-3.5-super-vl:free",
-    keyUrl: "https://app.kilo.ai", note: "Vision، نحو 200 طلب/ساعة" },
   { id: "agnes", name: "Agnes AI", baseUrl: "https://apihub.agnes-ai.com/v1", model: "agnes-3.0-flash",
     keyUrl: "https://platform.agnes-ai.com", note: "Vision، نحو 30 طلب/دقيقة" },
-  { id: "llm7", name: "LLM7.io", baseUrl: "https://api.llm7.io/v1", model: "gemma4:31b",
-    keyUrl: "https://token.llm7.io", note: "Vision، بلا بطاقة" },
 ];

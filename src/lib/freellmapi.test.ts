@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildFreeLLMRequest, normalizeFreeLLMBaseUrl, DEFAULT_FREELLM_CONFIG, FREELLM_PRESETS } from "./freellmapi";
+import { buildFreeLLMRequest, normalizeFreeLLMBaseUrl, DEFAULT_FREELLM_CONFIG, FREELLM_PRESETS, parseFreeLLMKeys } from "./freellmapi";
 
 describe("FreeLLMAPI", () => {
   it("normalizes base URL", () => {
@@ -22,5 +22,12 @@ describe("presets", () => {
       expect(p.keyUrl.startsWith("https://")).toBe(true);
       expect(() => normalizeFreeLLMBaseUrl(p.baseUrl)).not.toThrow();
     }
+  });
+});
+
+describe("multi-key", () => {
+  it("parses and dedupes pasted keys; kilo/llm7 removed, agnes kept", () => {
+    expect(parseFreeLLMKeys("a\nb, a; c")).toEqual(["a", "b", "c"]);
+    expect(FREELLM_PRESETS.map(p => p.id)).toEqual(["local", "gemini", "openrouter", "agnes"]);
   });
 });
