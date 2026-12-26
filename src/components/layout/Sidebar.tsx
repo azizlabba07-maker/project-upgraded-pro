@@ -18,6 +18,7 @@ const navItems: NavItem[] = [
   { id: "niche",       label: "مستكشف النيتش",   icon: "🗺️", section: "main" },
 
   { id: "generator",   label: "مولد البرومبتات", icon: "🤖", section: "ai" },
+  { id: "prompt-library", label: "مكتبة البرومبتات", icon: "📚", section: "ai" },
   { id: "battle",      label: "مقارنة المحركات", icon: "⚔️", section: "ai" },
   { id: "history",     label: "سجل البرومبتات",  icon: "📜", section: "ai" },
   { id: "batch",       label: "معالج الدفعات",   icon: "📦", section: "ai" },

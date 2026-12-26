@@ -38,7 +38,7 @@ export function addUserOpenAIApiKey(key: string): { added: boolean; reason?: "ex
   if (!trimmed) return { added: false, reason: "empty" };
   const current = getOpenAIApiKeys();
   if (current.includes(trimmed)) return { added: false, reason: "exists" };
-  if (current.length >= 20) return { added: false, reason: "limit" };
+  if (current.length >= 25) return { added: false, reason: "limit" };
   setOpenAIApiKeys([...current, trimmed]);
   return { added: true };
 }
@@ -50,7 +50,7 @@ export function removeUserOpenAIApiKey(key: string): void {
 
 function getNextOpenAIApiKey(): string {
   const keys = getOpenAIApiKeys();
-  if (keys.length === 0) return (import.meta as any).env?.VITE_OPENAI_API_KEY || "";
+  if (keys.length === 0) return "";
   if (keys.length === 1) return keys[0];
 
   const lastIndex = Number(localStorage.getItem(OPENAI_LAST_KEY_INDEX) || "0");
@@ -60,7 +60,7 @@ function getNextOpenAIApiKey(): string {
 }
 
 export function hasOpenAIKey(): boolean {
-  return getOpenAIApiKeys().length > 0 || Boolean(((import.meta as any).env?.VITE_OPENAI_API_KEY || "").trim());
+  return getOpenAIApiKeys().length > 0;
 }
 
 async function callOpenAI(userPrompt: string, systemPrompt?: string, maxTokens = 4096): Promise<string> {

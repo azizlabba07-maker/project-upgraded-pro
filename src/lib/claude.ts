@@ -2,13 +2,13 @@
 // Powers: Image prompt generation, SEO titles, descriptions, keyword expansion
 
 import { ADOBE_AI_PROMPT_RULES } from "@/lib/adobeStockCompliance";
+import { supabase } from "./supabase";
 
 const CLAUDE_ENDPOINT = "https://api.anthropic.com/v1/messages";
 const CLAUDE_MODEL = "claude-sonnet-4-20250514";
 
 const CLAUDE_KEY_STORAGE = "claude_api_key";
 const CLAUDE_PROXY_URL = (import.meta as any).env?.VITE_CLAUDE_PROXY_URL as string | undefined;
-const CLAUDE_PROXY_TOKEN = (import.meta as any).env?.VITE_CLAUDE_PROXY_TOKEN as string | undefined;
 
 export function isClaudeProxyEnabled(): boolean {
   return Boolean(CLAUDE_PROXY_URL?.trim());
@@ -23,10 +23,7 @@ export function setClaudeApiKey(key: string) {
 
 export function getClaudeApiKey(): string {
   try {
-    const stored = localStorage.getItem(CLAUDE_KEY_STORAGE);
-    if (stored) return stored;
-    const env = (import.meta as any).env?.VITE_CLAUDE_API_KEY;
-    return env || "";
+    return localStorage.getItem(CLAUDE_KEY_STORAGE) || "";
   } catch {
     return "";
   }
@@ -41,12 +38,16 @@ export function hasClaudeKey(): boolean {
 async function callClaude(userPrompt: string, systemPrompt?: string, maxTokens = 4096): Promise<string> {
   // Prefer proxy mode for production: avoids exposing key in browser and bypasses CORS issues.
   if (CLAUDE_PROXY_URL?.trim()) {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) {
+      throw new Error("AUTH_ERROR: Sign in to use the Claude proxy, or add your own Claude key in Settings");
+    }
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
+      Authorization: `Bearer ${session.access_token}`,
     };
-    if (CLAUDE_PROXY_TOKEN?.trim()) {
-      headers.Authorization = `Bearer ${CLAUDE_PROXY_TOKEN.trim()}`;
-    }
+    const anonKey = (import.meta as any).env?.VITE_SUPABASE_ANON_KEY as string | undefined;
+    if (anonKey?.trim()) headers.apikey = anonKey.trim();
 
     const proxyRes = await fetch(CLAUDE_PROXY_URL, {
       method: "POST",

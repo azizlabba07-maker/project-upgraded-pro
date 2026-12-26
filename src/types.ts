@@ -13,6 +13,7 @@ export interface VideoFile {
   status: AdobeReadinessStatus;
   result?: AnalysisResult;
   error?: string;
+  attempts?: number;
 }
 
 export interface ScoreBreakdown {

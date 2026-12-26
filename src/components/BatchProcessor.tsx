@@ -5,7 +5,8 @@ import { extractVideoFrame } from "@/lib/videoUtils";
 import { exportToCsv } from "@/lib/csvExport";
 import { type AnalysisResult, type VideoFile } from "../types";
 import { copyTextSafely } from "@/lib/shared";
-import { hasAnyApiKey, getUserGeminiApiKeys } from "@/lib/gemini";
+import { hasAnyApiKey } from "@/lib/gemini";
+import { MAX_QUEUE_ATTEMPTS, QUEUE_CONCURRENCY, isTransientQueueError, persistQueueJobs, queueRetryDelayMs, recoverPersistedJobs, sleepUnlessCancelled } from "@/lib/metadataQueue";
 import { validateBatchDiversity } from "@/lib/adobeStockCompliance";
 
 // Modular Components
@@ -23,7 +24,7 @@ export default function BatchProcessor() {
   const [videos, setVideos] = useState<VideoFile[]>(() => {
     try {
       const saved = localStorage.getItem("batch_processor_results_v2");
-      return saved ? JSON.parse(saved) : [];
+      return saved ? recoverPersistedJobs(JSON.parse(saved)) : [];
     } catch { return []; }
   });
   
@@ -41,16 +42,14 @@ export default function BatchProcessor() {
   // Stats calculation
   const completedCount = videos.filter(v => v.status === "ready" || v.status === "review" || v.status === "rejected").length;
   const errorCount = videos.filter(v => v.status === "error").length;
-  const pendingCount = videos.filter(v => v.frameBase64 && v.status === "pending").length;
+  const pendingCount = videos.filter(v => v.frameBase64 && (v.status === "pending" || v.status === "error")).length;
   const totalCount = videos.length;
   
   const progressPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   // Persist results
   useEffect(() => {
-    try {
-      localStorage.setItem("batch_processor_results_v2", JSON.stringify(videos));
-    } catch {}
+    persistQueueJobs("batch_processor_results_v2", videos);
   }, [videos]);
 
   const handleFilesSelected = useCallback(async (files: File[]) => {
@@ -119,7 +118,7 @@ export default function BatchProcessor() {
   }, []);
 
   const handleProcess = async () => {
-    const toAnalyze = videos.filter(v => v.frameBase64 && v.status === "pending");
+    const toAnalyze = videos.filter(v => v.frameBase64 && (v.status === "pending" || v.status === "error"));
     
     if (toAnalyze.length === 0) {
       toast.info("لا توجد ملفات جاهزة للتحليل");
@@ -129,7 +128,7 @@ export default function BatchProcessor() {
     setProcessing(true);
     cancelRef.current = false;
     
-    const concurrency = Math.max(1, Math.min(getUserGeminiApiKeys().length, 5));
+    const concurrency = QUEUE_CONCURRENCY; // low concurrency avoids 429 storms across keys
     const queue = [...toAnalyze];
     
     const worker = async () => {
@@ -143,23 +142,34 @@ export default function BatchProcessor() {
           ? currentResults.slice(-10).map(r => `- Title: ${r.title}\n  Keywords: ${r.keywords.slice(0, 8).join(", ")}`).join("\n")
           : undefined;
 
-        setVideos(prev => prev.map(v => v.id === vid.id ? { ...v, status: "processing" } : v));
-
-        try {
-          const result = await analyzeImageForStock(vid.file, vid.frameBase64!, batchContext, vid.isFallbackImage);
-          setVideos(prev => prev.map(v => 
-            v.id === vid.id ? { ...v, status: result.adobeReadinessStatus, result } : v
-          ));
-        } catch (err) {
-          setVideos(prev => prev.map(v => 
-            v.id === vid.id ? { ...v, status: "error", error: err instanceof Error ? err.message : "فشل التحليل" } : v
-          ));
+        for (let attempt = 1; attempt <= MAX_QUEUE_ATTEMPTS && !cancelRef.current; attempt++) {
+          setVideos(prev => prev.map(v => v.id === vid.id ? { ...v, status: "processing", attempts: attempt, error: undefined } : v));
+          try {
+            const result = await analyzeImageForStock(vid.file, vid.frameBase64!, batchContext, vid.isFallbackImage);
+            setVideos(prev => prev.map(v =>
+              v.id === vid.id ? { ...v, status: result.adobeReadinessStatus, result, error: undefined } : v
+            ));
+            break;
+          } catch (err) {
+            const message = err instanceof Error ? err.message : "فشل التحليل";
+            const retry = attempt < MAX_QUEUE_ATTEMPTS && isTransientQueueError(err);
+            setVideos(prev => prev.map(v =>
+              v.id === vid.id ? { ...v, status: retry ? "processing" : "error", attempts: attempt, error: retry ? `إعادة محاولة ${attempt + 1}/${MAX_QUEUE_ATTEMPTS}: ${message}` : message } : v
+            ));
+            if (!retry) break;
+            if (!(await sleepUnlessCancelled(queueRetryDelayMs(attempt), () => cancelRef.current))) {
+              setVideos(prev => prev.map(v => v.id === vid.id ? { ...v, status: "pending" } : v));
+              break;
+            }
+          }
         }
       }
     };
 
     await Promise.all(Array(concurrency).fill(null).map(worker));
-    
+    if (cancelRef.current) {
+      setVideos(prev => prev.map(v => v.status === "processing" ? { ...v, status: "pending" } : v));
+    }
     setProcessing(false);
     if (cancelRef.current) toast.info("تم إيقاف العملية");
     else toast.success("اكتمل التحليل بنجاح ✨");
@@ -167,7 +177,7 @@ export default function BatchProcessor() {
 
   const handleReanalyze = useCallback((id: string) => {
     setVideos(prev => prev.map(v => 
-      v.id === id ? { ...v, status: "pending", result: undefined, error: undefined } : v
+      v.id === id ? { ...v, status: "pending", result: undefined, error: undefined, attempts: 0 } : v
     ));
     toast.info("تمت إعادة تعيين الملف للتحليل");
   }, []);

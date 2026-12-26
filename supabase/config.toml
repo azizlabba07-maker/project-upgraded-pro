@@ -356,7 +356,10 @@ allow_dynamic_registration = false
 
 # Edge Functions - must be declared for deploy
 [functions.claude-proxy]
-verify_jwt = false
+verify_jwt = true
+
+[functions.openai-proxy]
+verify_jwt = true
 
 [functions.market-pulse]
 verify_jwt = false

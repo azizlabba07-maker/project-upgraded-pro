@@ -5,11 +5,9 @@
 // Required secrets:
 //   supabase secrets set CLAUDE_API_KEY=...
 // Optional:
-//   supabase secrets set CLAUDE_PROXY_TOKEN=your-shared-token
 //
 // Frontend env:
 //   VITE_CLAUDE_PROXY_URL=https://<project-ref>.supabase.co/functions/v1/claude-proxy
-//   VITE_CLAUDE_PROXY_TOKEN=your-shared-token (if configured above)
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,7 +31,6 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const requiredToken = Deno.env.get("CLAUDE_PROXY_TOKEN") || "";
     if (requiredToken) {
       const auth = req.headers.get("authorization") || "";
       const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
@@ -50,7 +47,7 @@ Deno.serve(async (req) => {
     const systemPrompt = typeof body.systemPrompt === "string" ? body.systemPrompt : undefined;
     const maxTokens = Number(body.maxTokens || 4096);
 
-    if (!userPrompt.trim()) {
+    if (!userPrompt.trim() || userPrompt.length > 50000) {
       return new Response(JSON.stringify({ error: "Missing userPrompt" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

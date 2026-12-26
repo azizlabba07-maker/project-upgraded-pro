@@ -1,6 +1,7 @@
 import { generateGeminiStockPrompts, getAIMarketAnalysis as getGeminiMarketAnalysis, hasAnyApiKey as hasGeminiKey, generateWithGemini } from "./gemini";
 import { generateOpenAIStockPrompts, getOpenAIMarketAnalysis, hasOpenAIKey, generateWithOpenAI } from "./openai";
 import { trackAiMetric } from "./aiMetrics";
+import { generateWithFreeLLMAPI, getFreeLLMConfig, hasFreeLLMAPI } from "./freellmapi";
 import { addToPromptHistory } from "./shared";
 import { saveToPromptMemory } from "./promptMemory";
 import Cache from "./Cache";
@@ -18,7 +19,7 @@ export interface UnifiedStockPrompt {
   keywords?: string[];
 }
 
-export type FallbackEngine = "claude" | "openai" | "gemini" | "local";
+export type FallbackEngine = "claude" | "openai" | "gemini" | "freellmapi" | "local";
 
 export interface DispatchResult {
   prompts: UnifiedStockPrompt[];
@@ -167,29 +168,25 @@ export async function dispatchVisualAnalysis(
   image?: { base64: string; mimeType: string }
 ): Promise<string> {
   const errors: string[] = [];
+  const attempts: Array<{ name: string; enabled: boolean; run: () => Promise<string> }> = [
+    { name: "Gemini", enabled: hasGeminiKey(), run: () => generateWithGemini(prompt, temperature, image) },
+    { name: "OpenAI", enabled: hasOpenAIKey(), run: () => generateWithOpenAI(prompt, temperature, image) },
+  ];
+  const freeLLM = { name: "FreeLLMAPI", enabled: hasFreeLLMAPI(), run: () => generateWithFreeLLMAPI(prompt, temperature, image) };
+  if (getFreeLLMConfig().preferFirst) attempts.unshift(freeLLM);
+  else attempts.splice(1, 0, freeLLM);
 
-  // 1. Try Gemini first (Cost effective)
-  if (hasGeminiKey()) {
+  for (const attempt of attempts) {
+    if (!attempt.enabled) continue;
     try {
-      return await generateWithGemini(prompt, temperature, image);
+      return await attempt.run();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      console.warn(`[AI Dispatcher] Gemini visual analysis failed, trying fallback: ${msg}`);
-      errors.push(`Gemini: ${msg}`);
+      console.warn(`[AI Dispatcher] ${attempt.name} visual analysis failed, trying fallback: ${msg}`);
+      errors.push(`${attempt.name}: ${msg}`);
     }
   }
-
-  // 2. Try OpenAI (Vision) as fallback
-  if (hasOpenAIKey()) {
-    try {
-      return await generateWithOpenAI(prompt, temperature, image);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      errors.push(`OpenAI: ${msg}`);
-    }
-  }
-
-  throw new Error(`Visual AI failed: ${errors.join(" | ")}`);
+  throw new Error(`Visual AI failed: ${errors.join(" | ") || "no provider configured"}`);
 }
 
 function _saveGeneratedToHistory(prompts: UnifiedStockPrompt[], engine: FallbackEngine, category: string) {

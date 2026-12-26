@@ -49,11 +49,7 @@ function readStoredGeminiApiKeys(): string[] {
 }
 
 function getGeminiApiKey(): string {
-  const userKey = readStoredGeminiApiKey();
-  if (userKey.trim()) return userKey.trim();
-  const envKey = import.meta.env.VITE_GEMINI_API_KEY;
-  if (envKey) return envKey;
-  return "";
+  return readStoredGeminiApiKey().trim();
 }
 
 function getGeminiUrl(model: string, apiVersion: string, apiKey = getGeminiApiKey()): string {
@@ -165,7 +161,7 @@ export async function suggestStockTitle(niche: string): Promise<string> {
 }
 
 export function hasAnyApiKey(): boolean {
-  return readStoredGeminiApiKeys().length > 0 || Boolean((import.meta.env.VITE_GEMINI_API_KEY || "").trim());
+  return readStoredGeminiApiKeys().length > 0;
 }
 
 type GeminiErrorPayload = {
@@ -316,9 +312,7 @@ export async function validateGeminiApiKey(key: string): Promise<{ ok: boolean; 
 }
 
 export async function generateWithGemini(prompt: string, temperature = 1.4, image?: { base64: string; mimeType: string }, useSearch = false): Promise<string> {
-  const storedKeys = readStoredGeminiApiKeys();
-  const envKey = (import.meta.env.VITE_GEMINI_API_KEY || "").trim();
-  const apiKeysBase = storedKeys.length > 0 ? storedKeys : (envKey ? [envKey] : []);
+  const apiKeysBase = readStoredGeminiApiKeys();
   const apiKeys = buildRotatedKeyPool(apiKeysBase);
   if (apiKeys.length === 0) throw new Error("NO_API_KEY: No API key configured");
 

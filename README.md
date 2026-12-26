@@ -80,22 +80,19 @@ supabase start
 
 ### 2. نشر Edge Functions
 ```bash
-supabase functions deploy claude-proxy
+supabase functions deploy claude-proxy openai-proxy
 supabase functions deploy market-pulse
 ```
 
 ### 3. إضافة الأسرار
 ```bash
 supabase secrets set CLAUDE_API_KEY="your_claude_key"
-supabase secrets set CLAUDE_PROXY_TOKEN="your_secure_token"
 ```
 
 ### 4. متغيرات البيئة
 أنشئ ملف `.env`:
 ```env
-VITE_GEMINI_API_KEY=your_gemini_key
 VITE_CLAUDE_PROXY_URL=https://your-project.supabase.co/functions/v1/claude-proxy
-VITE_CLAUDE_PROXY_TOKEN=your_token
 VITE_MARKET_PULSE_URL=https://your-project.supabase.co/functions/v1/market-pulse
 ```
 

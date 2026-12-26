@@ -21,7 +21,8 @@ export type ActivePage =
   | "validator-batch"
   | "settings"
   | "autopilot"
-  | "motion-engine";
+  | "motion-engine"
+  | "prompt-library";
 
 export interface ApiKeyState {
   gemini: string;

@@ -23,6 +23,7 @@ const BatchProcessor = lazy(() => import("@/components/BatchProcessor"));
 const NicheExplorer = lazy(() => import("@/components/NicheExplorer"));
 const AutoPilot = lazy(() => import("@/components/AutoPilot"));
 const MotionEngine = lazy(() => import("@/components/MotionEngine"));
+const PromptLibrary = lazy(() => import("@/components/PromptLibrary"));
 
 const PageLoader = () => (
   <Suspense fallback={<SkeletonPage />}>
@@ -51,6 +52,7 @@ function PageContent() {
     case "niche":       return <NicheExplorer />;
     case "autopilot":   return <AutoPilot />;
     case "motion-engine": return <MotionEngine />;
+    case "prompt-library": return <PromptLibrary />;
     case "settings":    return <ApiKeySettings />;
     default:            return <WelcomeDashboard />;
   }

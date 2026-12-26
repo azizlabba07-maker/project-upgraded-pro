@@ -11,6 +11,7 @@ import {
 import { getClaudeApiKey, setClaudeApiKey, validateClaudeKey, isClaudeProxyEnabled } from "@/lib/claude";
 import { getOpenAIApiKeys, addUserOpenAIApiKey, removeUserOpenAIApiKey, setOpenAIApiKeys, validateOpenAIApiKey } from "@/lib/openai";
 import { toast } from "sonner";
+import { clearFreeLLMConfig, getFreeLLMConfig, setFreeLLMConfig, validateFreeLLMAPI, FREELLM_PRESETS, type FreeLLMConfig } from "@/lib/freellmapi";
 
 export default function ApiKeySettings() {
   const [geminiKey, setGeminiKeyState] = useState(getUserGeminiApiKey());
@@ -32,6 +33,27 @@ export default function ApiKeySettings() {
   const [showOpenAI, setShowOpenAI] = useState(false);
   const [savingOpenAI, setSavingOpenAI] = useState(false);
   const [openaiResult, setOpenAIResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const [freeLLM, setFreeLLMState] = useState<FreeLLMConfig>(getFreeLLMConfig());
+  const [showFreeLLM, setShowFreeLLM] = useState(false);
+  const [savingFreeLLM, setSavingFreeLLM] = useState(false);
+  const [freeLLMResult, setFreeLLMResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const handleSaveFreeLLM = async () => {
+    setSavingFreeLLM(true);
+    try {
+      const saved = setFreeLLMConfig(freeLLM);
+      setFreeLLMState(saved);
+      const v = await validateFreeLLMAPI(saved);
+      setFreeLLMResult(v);
+      if (v.ok) toast.success("✅ تم حفظ وفحص FreeLLMAPI");
+      else toast.error(v.message);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Base URL غير صالح";
+      setFreeLLMResult({ ok: false, message: `❌ ${message}` });
+      toast.error(message);
+    } finally { setSavingFreeLLM(false); }
+  };
 
   const notifyKeyUpdated = (hasKey: boolean) => {
     window.dispatchEvent(new CustomEvent("gemini-key-updated", { detail: { hasKey } }));
@@ -379,6 +401,52 @@ export default function ApiKeySettings() {
         </div>
       </div>
 
+      {/* FreeLLMAPI */}
+      <div className="bg-card border-2 border-purple-500 rounded-lg p-5 space-y-4">
+        <h3 className="text-base font-semibold text-purple-400 font-mono">🆓 FreeLLMAPI</h3>
+        <p className="text-secondary font-mono text-xs">
+          بروكسي OpenAI-compatible يجمع حصص مزودين مجانيين مع fallback وتوجيه Vision. شغّله محلياً أو على خادم HTTPS خاص بك، ولا تنشر المفتاح الموحد.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          {FREELLM_PRESETS.map((preset) => (
+            <div key={preset.id} className="border border-purple-500/30 rounded-md p-2 space-y-1">
+              <button type="button"
+                onClick={() => { setFreeLLMState({ ...freeLLM, baseUrl: preset.baseUrl, model: preset.model, apiKey: "", enabled: true }); setFreeLLMResult(null); }}
+                className="w-full text-right font-mono text-xs text-purple-300 hover:text-purple-100">
+                {preset.name}
+              </button>
+              <p className="text-secondary font-mono text-[10px]">{preset.note}</p>
+              <a href={preset.keyUrl} target="_blank" rel="noopener noreferrer" className="text-purple-400 underline font-mono text-[10px]">الحصول على مفتاح</a>
+            </div>
+          ))}
+        </div>
+        <input value={freeLLM.baseUrl} onChange={(e) => setFreeLLMState({ ...freeLLM, baseUrl: e.target.value })}
+          placeholder="http://localhost:3001/v1" className={inputClass} dir="ltr" />
+        <div className="flex gap-2">
+          <input type={showFreeLLM ? "text" : "password"} value={freeLLM.apiKey}
+            onChange={(e) => setFreeLLMState({ ...freeLLM, apiKey: e.target.value })}
+            placeholder="freellmapi-…" className={inputClass} dir="ltr" />
+          <button onClick={() => setShowFreeLLM(!showFreeLLM)} className="bg-card border-2 border-purple-500 text-purple-400 px-3 rounded-md text-xs font-mono shrink-0">{showFreeLLM ? "🙈" : "👁️"}</button>
+        </div>
+        <input value={freeLLM.model} onChange={(e) => setFreeLLMState({ ...freeLLM, model: e.target.value })}
+          placeholder="auto" className={inputClass} dir="ltr" />
+        <label className="flex items-center gap-2 text-secondary font-mono text-xs">
+          <input type="checkbox" checked={freeLLM.enabled} onChange={(e) => setFreeLLMState({ ...freeLLM, enabled: e.target.checked })} />
+          تفعيل FreeLLMAPI لتحليل الصور
+        </label>
+        <label className="flex items-center gap-2 text-secondary font-mono text-xs">
+          <input type="checkbox" checked={freeLLM.preferFirst} onChange={(e) => setFreeLLMState({ ...freeLLM, preferFirst: e.target.checked })} />
+          استخدمه أولاً، ثم Gemini/OpenAI عند الفشل
+        </label>
+        {freeLLMResult && <div className={`rounded-md p-2.5 font-mono text-xs border ${freeLLMResult.ok ? "bg-purple-500/10 border-purple-500/30 text-purple-300" : "bg-destructive/10 border-destructive/30 text-destructive"}`}>{freeLLMResult.message}</div>}
+        <div className="flex gap-3">
+          <button onClick={handleSaveFreeLLM} disabled={savingFreeLLM || !freeLLM.apiKey.trim()} className="flex-1 bg-purple-600 text-white py-2.5 rounded-md font-mono text-xs font-semibold hover:opacity-90 disabled:opacity-40">
+            {savingFreeLLM ? "⏳ جارِ الفحص..." : "💾 حفظ وفحص FreeLLMAPI"}
+          </button>
+          {freeLLM.apiKey && <button onClick={() => { clearFreeLLMConfig(); setFreeLLMState(getFreeLLMConfig()); setFreeLLMResult(null); toast.success("تمت إزالة FreeLLMAPI."); }} className="bg-card border-2 border-destructive text-destructive px-4 py-2.5 rounded-md font-mono text-xs font-semibold">🗑️</button>}
+        </div>
+      </div>
+
       {/* Status */}
       <div className="bg-card border-2 border-primary rounded-lg p-4 box-glow">
         <h4 className="text-sm font-semibold text-primary font-mono mb-3">📊 حالة المفاتيح</h4>
@@ -394,6 +462,10 @@ export default function ApiKeySettings() {
           <div className="flex items-center gap-2">
             <span className={openaiKeys.length > 0 ? "text-accent" : "text-destructive"}>{openaiKeys.length > 0 ? "✅" : "⚠️"}</span>
             <span className="text-secondary">OpenAI: {openaiKeys.length > 0 ? `مفعّل — ${openaiKeys.length} API (Fallback/Vision)` : "غير مفعّل"}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className={freeLLM.enabled && freeLLM.apiKey ? "text-purple-400" : "text-destructive"}>{freeLLM.enabled && freeLLM.apiKey ? "✅" : "⚠️"}</span>
+            <span className="text-secondary">FreeLLMAPI: {freeLLM.enabled && freeLLM.apiKey ? `مفعّل — ${freeLLM.model}${freeLLM.preferFirst ? " (أولاً)" : ""}` : "غير مفعّل"}</span>
           </div>
         </div>
       </div>
