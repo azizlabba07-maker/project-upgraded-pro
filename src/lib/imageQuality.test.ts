@@ -3,7 +3,7 @@ import { dHash, findSimilar, hammingDistance, qualityWarnings, sharpnessScore } 
 describe("image quality", () => {
   it("hashes and detects near-duplicates", () => {
     const flat = Array(72).fill(100);
-    const gradient = Array.from({ length: 72 }, (_, i) => ((i * 37) % 9) * 20);
+    const gradient = Array.from({ length: 72 }, (_, i) => ((i % 9) % 2 ? 0 : 200));
     expect(hammingDistance(dHash(flat), dHash(flat))).toBe(0);
     const similar = findSimilar([
       { id: "a", phash: dHash(gradient) },
