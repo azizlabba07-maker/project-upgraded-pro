@@ -16,6 +16,7 @@ import StatsBar from "./StatsBar";
 import ApiKeyModal from "./ApiKeyModal";
 import ShinyText from "./animations/ShinyText";
 import { KeywordOverlapChecker } from "./KeywordOverlapChecker";
+import { findSimilar, measureFrame } from "@/lib/imageQuality";
 
 /**
  * 🚀 Adobe Stock Batch Processor Pro
@@ -46,6 +47,8 @@ export default function BatchProcessor() {
   const pendingCount = videos.filter(v => v.frameBase64 && (v.status === "pending" || v.status === "error")).length;
   const totalCount = videos.length;
   
+  const similarMap = findSimilar(videos);
+  const qualityFlagged = videos.filter(v => v.qualityWarnings?.length).length;
   const progressPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
   // Restore from IndexedDB (frames included); localStorage was only the seed.
@@ -105,8 +108,9 @@ export default function BatchProcessor() {
             data = await downscaleImageFile(vid.file);
           }
 
-          setVideos(prev => prev.map(v => 
-            v.id === vid.id ? { ...v, frameBase64: data.base64, frameMimeType: data.mimeType, thumbnailUrl: data.thumbnailUrl, isFallbackImage: isFallback } : v
+          const measured = isFallback ? null : await measureFrame(data.base64, data.mimeType);
+          setVideos(prev => prev.map(v =>
+            v.id === vid.id ? { ...v, frameBase64: data.base64, frameMimeType: data.mimeType, thumbnailUrl: data.thumbnailUrl, isFallbackImage: isFallback, phash: measured?.phash, sharpness: measured?.sharpness, qualityWarnings: measured?.warnings } : v
           ));
         } catch (err) {
           setVideos(prev => prev.map(v => 
@@ -268,6 +272,20 @@ export default function BatchProcessor() {
             toast.success("تمت التصفية التلقائية بنجاح");
           }}
         />
+      )}
+
+      {(similarMap.size > 0 || qualityFlagged > 0) && (
+        <div className="bg-amber-500/5 p-4 rounded-2xl border border-amber-500/20 flex items-center justify-between gap-3">
+          <span className="text-xs font-bold text-amber-300">
+            فاحص الرفض: {similarMap.size} ملفاً مشابهاً لغيره، {qualityFlagged} بتحذير جودة — راجعها قبل الإرسال
+          </span>
+          <button
+            onClick={() => setVideos(prev => prev.filter(v => !similarMap.has(v.id) && !v.qualityWarnings?.length))}
+            className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 shrink-0"
+          >
+            إزالة المُعلَّمة
+          </button>
+        </div>
       )}
 
       {/* Rejected Assets Cleanup — NEW FEATURE */}
@@ -454,6 +472,12 @@ export default function BatchProcessor() {
                   </div>
                 </div>
                 
+                {(vid.qualityWarnings?.length || similarMap.has(vid.id)) ? (
+                  <div className="flex flex-wrap gap-1 mb-1">
+                    {similarMap.has(vid.id) && <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-bold">⚠️ مشابه لـ {similarMap.get(vid.id)!.length} ملف — خطر رفض تشابه</span>}
+                    {vid.qualityWarnings?.map(w => <span key={w} className="text-[9px] px-1.5 py-0.5 rounded bg-red-500/15 text-red-400 font-bold">⚠️ {w}</span>)}
+                  </div>
+                ) : null}
                 {vid.result ? (
                   <div className="space-y-1">
                     <p className="text-[11px] text-white font-medium line-clamp-1">{vid.result.title}</p>

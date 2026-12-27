@@ -14,6 +14,9 @@ export interface VideoFile {
   result?: AnalysisResult;
   error?: string;
   attempts?: number;
+  phash?: string;
+  sharpness?: number;
+  qualityWarnings?: string[];
 }
 
 export interface ScoreBreakdown {
