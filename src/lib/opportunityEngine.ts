@@ -31,9 +31,7 @@ STEP 1: INTENT EXPANSION (AnswerThePublic analog)
 Analyze the topic and generate the top 3 most profitable, commercial, and highly-searched visual questions or concepts people are looking for regarding this topic. 
 
 STEP 2: MARKET SCORING (Ahrefs analog)
-Using Google Search, pull the absolute latest live data and trends about this topic.
-Estimate the current realistic Demand (low/medium/high) and Competition (low/medium/high) for this topic on Adobe Stock based on real search trend volume.
-Calculate an "Opportunity Score" from 0 to 100 based on this (high demand + low competition = high score).
+Adobe publishes no contributor search/sales API, so do NOT invent search volumes, sales, or profit figures. Give a qualitative Demand/Competition estimate (low/medium/high) labelled as an estimate, and an Opportunity Score 0-100 derived only from those two qualitative levels (high demand + low competition = high score).
 
 STEP 3: PROMPT MUTATION ENGINE
 Based on the absolute best and most profitable concept from Step 1, generate a single, highly-optimized, incredibly detailed AI image generation prompt (max 70 words).

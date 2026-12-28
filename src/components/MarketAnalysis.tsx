@@ -227,7 +227,7 @@ export default function MarketAnalysis() {
               <th className="p-3 text-right text-primary font-mono text-xs font-semibold text-glow">الموضوع</th>
               <th className="p-3 text-right text-primary font-mono text-xs font-semibold text-glow">الطلب</th>
               <th className="p-3 text-right text-primary font-mono text-xs font-semibold text-glow">المنافسة</th>
-              <th className="p-3 text-right text-primary font-mono text-xs font-semibold text-glow">الربحية</th>
+              <th className="p-3 text-right text-primary font-mono text-xs font-semibold text-glow">المؤشر التقديري</th>
               <th className="p-3 text-right text-primary font-mono text-xs font-semibold text-glow">Score</th>
               <th className="p-3 text-right text-primary font-mono text-xs font-semibold text-glow">الفرصة</th>
               <th className="p-3 text-right text-primary font-mono text-xs font-semibold text-glow">تحليل AI</th>

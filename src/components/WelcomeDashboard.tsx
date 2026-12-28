@@ -85,13 +85,13 @@ export default function WelcomeDashboard() {
             </h1>
             <p className="text-slate-400 text-sm leading-relaxed max-w-lg">
               {loading ? "جاري تحليل فرص السوق حالياً..." : (
-                <>النظام رصد <span className="text-amber-400 font-bold">{goldCount} فرصة ذهبية</span> عالية الربحية اليوم.</>
+                <>النظام رصد <span className="text-amber-400 font-bold">{goldCount} فرصة ذهبية</span> بمؤشر تقديري مرتفع اليوم.</>
               )}
             </p>
           </div>
           <div className="flex gap-2">
             <div className="px-4 py-3 rounded-2xl bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm text-center min-w-[100px]">
-              <div className="text-xs text-slate-500 mb-1">الربحية</div>
+              <div className="text-xs text-slate-500 mb-1">المؤشر التقديري</div>
               <div className="text-xl font-bold text-emerald-400">{avgProfit}%</div>
             </div>
             <div className="px-4 py-3 rounded-2xl bg-white/[0.03] border border-white/[0.06] backdrop-blur-sm text-center min-w-[100px]">
@@ -106,7 +106,7 @@ export default function WelcomeDashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { label: "فرص ذهبية", value: goldCount, icon: "⭐", color: "text-amber-400", bgGlow: "shadow-amber-500/10" },
-          { label: "متوسط الربحية", value: avgProfit, suffix: "%", icon: "💰", color: "text-emerald-400", bgGlow: "shadow-emerald-500/10" },
+          { label: "متوسط المؤشر التقديري", value: avgProfit, suffix: "%", icon: "💰", color: "text-emerald-400", bgGlow: "shadow-emerald-500/10" },
           { label: "تراندات مرصودة", value: marketData.length, icon: "🎯", color: "text-blue-400", bgGlow: "shadow-blue-500/10" },
           { label: "أعلى بحثاً", icon: "🔥", color: "text-red-400", bgGlow: "shadow-red-500/10", textValue: topTrend.topic },
         ].map((stat, i) => (
@@ -181,7 +181,7 @@ export default function WelcomeDashboard() {
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-bold text-white">{opp.topic}</span>
                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 font-bold">
-                    {opp.profitability}% ربح
+                    {opp.profitability}% مؤشر تقديري
                   </span>
                 </div>
                 <div className="flex items-center gap-4 text-[10px] text-slate-500">

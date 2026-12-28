@@ -312,7 +312,7 @@ export default function Dashboard() {
         {[
           { value: goldOpportunities, label: "فرص ذهبية (فريدة)", size: "text-3xl", icon: "💎", glow: "box-glow-gold", border: "border-accent/40" },
           { value: season, label: "تركيز الموسم", size: "text-lg", icon: "🗓️", glow: "box-glow", border: "border-primary/30" },
-          { value: `${avgProfit}%`, label: "متوسط الربحية", size: "text-3xl", icon: "💹", glow: "box-glow", border: "border-primary/30" },
+          { value: `${avgProfit}%`, label: "متوسط المؤشر التقديري", size: "text-3xl", icon: "💹", glow: "box-glow", border: "border-primary/30" },
           { value: rareNiches, label: "نيشات نادرة (High ROI)", size: "text-3xl", icon: "🚀", glow: "box-glow-strong", border: "border-primary/50" },
           { value: topTrend.topic, label: "أعلى طلب يومي", size: "text-[11px] leading-tight", icon: "🔥", glow: "box-glow", border: "border-primary/30" },
         ].map((stat, i) => (
@@ -331,14 +331,14 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-6">
             <h3 className="text-xs font-bold text-primary font-mono uppercase tracking-widest flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-              مؤشر الطلب مقابل الربحية (Top 10)
+              مؤشر الطلب مقابل التقدير الداخلي (Top 10)
             </h3>
             <div className="flex gap-3">
               <div className="flex items-center gap-1.5 text-[9px] font-mono text-secondary">
                 <div className="w-2 h-2 rounded-full bg-primary/80" /> عمليات البحث
               </div>
               <div className="flex items-center gap-1.5 text-[9px] font-mono text-secondary">
-                <div className="w-2 h-2 rounded-full bg-accent/80" /> الربحية %
+                <div className="w-2 h-2 rounded-full bg-accent/80" /> المؤشر التقديري %
               </div>
             </div>
           </div>
@@ -356,7 +356,7 @@ export default function Dashboard() {
               <YAxis yAxisId="right" orientation="right" domain={[0, 100]} tick={TICK_STYLE} />
               <Tooltip content={<ChartTooltip />} />
               <Bar yAxisId="left" dataKey="searches" name="البحث" fill="url(#barGradient)" radius={[4, 4, 0, 0]} />
-              <Bar yAxisId="right" dataKey="profit" name="الربحية" fill="url(#profitGradient)" radius={[4, 4, 0, 0]} />
+              <Bar yAxisId="right" dataKey="profit" name="المؤشر التقديري" fill="url(#profitGradient)" radius={[4, 4, 0, 0]} />
               <defs>
                 <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#00ff88" stopOpacity={0.8}/>
@@ -406,14 +406,14 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Radar: Category profitability */}
         <div className="bg-card border-2 border-primary rounded-lg p-5 box-glow">
-          <h3 className="text-sm font-semibold text-primary text-glow mb-4 font-mono">📡 ربحية الفئات</h3>
+          <h3 className="text-sm font-semibold text-primary text-glow mb-4 font-mono">📡 مؤشر الفئات التقديري</h3>
           <ResponsiveContainer width="100%" height={200}>
             <RadarChart data={radarData} cx="50%" cy="50%">
               <PolarGrid stroke="hsl(150 100% 50% / 0.15)" />
               <PolarAngleAxis dataKey="category" tick={{ fill: "#70d0ff", fontSize: 9, fontFamily: "monospace" }} />
               <PolarRadiusAxis tick={{ fill: "#70d0ff", fontSize: 8 }} domain={[0, 100]} />
               <Radar
-                name="متوسط الربحية"
+                name="متوسط المؤشر التقديري"
                 dataKey="avgProfit"
                 stroke="hsl(150 100% 50%)"
                 fill="hsl(150 100% 50% / 0.15)"
@@ -426,13 +426,13 @@ export default function Dashboard() {
 
         {/* Bar: Profitability */}
         <div className="bg-card border-2 border-primary rounded-lg p-5 box-glow">
-          <h3 className="text-sm font-semibold text-primary text-glow mb-4 font-mono">💹 الربحية %</h3>
+          <h3 className="text-sm font-semibold text-primary text-glow mb-4 font-mono">💹 المؤشر التقديري %</h3>
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={barData.slice(0, 6)} layout="vertical" margin={{ top: 0, right: 8, left: 0, bottom: 0 }}>
               <XAxis type="number" domain={[0, 100]} tick={TICK_STYLE} unit="%" />
               <YAxis dataKey="name" type="category" tick={TICK_STYLE} width={70} />
               <Tooltip content={<ChartTooltip />} />
-              <Bar dataKey="profit" name="الربحية" unit="%" fill="hsl(48 100% 50% / 0.8)" radius={[0, 3, 3, 0]} />
+              <Bar dataKey="profit" name="المؤشر التقديري" unit="%" fill="hsl(48 100% 50% / 0.8)" radius={[0, 3, 3, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

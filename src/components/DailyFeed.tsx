@@ -21,7 +21,7 @@ export default function DailyFeed({
       <div className="flex items-center gap-2 relative z-10">
         <span className="text-2xl animate-pulse">🔥</span>
         <h3 className="text-lg font-bold text-primary font-mono text-glow">
-          خلاصة الفرص اليومية (النيتشات المربحة)
+          خلاصة الفرص اليومية (مؤشرات تقديرية)
         </h3>
       </div>
       <div className="space-y-3 relative z-10">
@@ -32,7 +32,7 @@ export default function DailyFeed({
               <span className="md:inline hidden"> — </span>
               <span className="font-bold text-primary">المنافسة:</span> {item.competition === "low" ? "منخفضة (ممتازة)" : item.competition === "medium" ? "متوسطة" : "عالية"}{" "}
               <span className="text-primary mx-1">|</span>{" "}
-              <span className="font-bold text-accent">الربح المتوقع:</span> {item.profitability > 85 ? "عالي جداً 🚀" : "عالي ⭐"}
+              <span className="font-bold text-accent">مؤشر تقديري داخلي:</span> {`${item.profitability}% (تقدير، ليس ربحاً مضموناً)`}
             </div>
             <button
               onClick={() => onSelectTrend(item)}
