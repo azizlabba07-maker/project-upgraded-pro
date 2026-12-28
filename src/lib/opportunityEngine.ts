@@ -1,6 +1,7 @@
 import { generateWithGemini } from "./gemini";
 import { ADOBE_AI_PROMPT_RULES } from "./adobeStockCompliance";
 import { extractAndParseJSON, withCache, sanitizePromptOrKeywords, sanitizeStringArray } from "@/lib/sanitizer";
+import { parseAdobeOutput } from "./adobeOutput";
 
 export interface OpportunityEngineResult {
   topic: string;
@@ -65,6 +66,8 @@ JSON Format Required:
     }
     
     parsed.optimizedPrompt = sanitizePromptOrKeywords(parsed.optimizedPrompt);
+    const adobe = parseAdobeOutput({ title: parsed.title, keywords: parsed.keywords, category: 8 });
+    if (adobe) { parsed.title = adobe.title; parsed.keywords = adobe.keywords; }
     if (parsed.keywords) {
         parsed.keywords = sanitizeStringArray(parsed.keywords);
     }

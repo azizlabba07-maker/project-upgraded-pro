@@ -72,7 +72,7 @@ export default function MarketAnalysis() {
   const [lastRefresh, setLastRefresh] = useState<string | null>(null);
   const [oneClickTrend, setOneClickTrend] = useState<MarketTrend | null>(null);
   const [autoPulse, setAutoPulse] = useState(true);
-  const [pulseSeconds, setPulseSeconds] = useState(45);
+  const [pulseSeconds, setPulseSeconds] = useState(300);
 
   // Load data on mount using StatsService (cached for 5 min)
   useEffect(() => {
@@ -135,9 +135,9 @@ export default function MarketAnalysis() {
   // Auto‑pulse to keep UI fresh without exhausting API keys
   useEffect(() => {
     if (!autoPulse) return;
-    const ms = Math.max(15, pulseSeconds) * 1000;
+    const ms = Math.max(120, pulseSeconds) * 1000; // min 2min: trends don't change faster
     const id = window.setInterval(async () => {
-      if (refreshing || analyzing) return;
+      if (refreshing || analyzing || document.hidden) return;
       const backendTrends = await fetchMarketPulseFromBackend();
       if (backendTrends?.length) {
         setTrends(backendTrends);
