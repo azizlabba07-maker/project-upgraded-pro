@@ -15,3 +15,11 @@
 
 ## Test first
 Run 20 images, stop mid-batch, reload, resume, then export CSV and check titles/keywords before a large batch.
+
+
+## Phase 0 (2026-12-28)
+- Fixed claude-proxy crash (undefined requiredToken removed; JWT via verify_jwt=true).
+- CORS restricted: set `ALLOWED_ORIGINS=https://your-domain` secret on all functions; default localhost dev only.
+- In-memory rate limit per IP: 30/min proxies, 60/min market-pulse (best-effort per instance).
+- CI: gitleaks + typecheck + tests on push/PR.
+- Still manual: rotate exposed keys, deploy functions, set ALLOWED_ORIGINS to production domain.

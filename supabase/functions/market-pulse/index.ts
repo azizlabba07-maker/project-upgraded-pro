@@ -1,10 +1,5 @@
 // Real trends only: Google Trends RSS. No invented competition/profitability.
 // Deploy: supabase functions deploy market-pulse
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-};
 
 function parseRss(xml: string): { topic: string; traffic: number }[] {
   const items: { topic: string; traffic: number }[] = [];
@@ -18,8 +13,29 @@ function parseRss(xml: string): { topic: string; traffic: number }[] {
   return items.slice(0, 20);
 }
 
+
+const ALLOWED = (Deno.env.get("ALLOWED_ORIGINS") || "http://localhost:5173,http://localhost:8080").split(",").map(s=>s.trim()).filter(Boolean);
+function corsFor(req: Request) {
+  const origin = req.headers.get("origin") || "";
+  return {
+    "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0],
+    "Vary": "Origin",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+  };
+}
+const hits = new Map<string, number[]>();
+function rateLimited(req: Request, max = 30): boolean {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+  const now = Date.now();
+  const arr = (hits.get(ip) || []).filter(t => now - t < 60000);
+  arr.push(now); hits.set(ip, arr);
+  return arr.length > max;
+}
+
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsFor(req) });
+  if (rateLimited(req, 60)) return new Response(JSON.stringify({ error: "Rate limit" }), { status: 429, headers: { ...corsFor(req), "Content-Type": "application/json" } });
   const geoParam = new URL(req.url).searchParams.get("geo") || "US";
   const geo = /^[A-Z]{2}$/.test(geoParam) ? geoParam : "US";
   try {
@@ -40,9 +56,9 @@ Deno.serve(async (req) => {
         searches: i.traffic,
         demand: i.traffic >= 100000 || i.traffic / max >= 0.7 ? "high" : i.traffic >= 20000 ? "medium" : "low",
       })),
-    }), { headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "public, max-age=21600" } });
+    }), { headers: { ...corsFor(req), "Content-Type": "application/json", "Cache-Control": "public, max-age=21600" } });
   } catch (error) {
     return new Response(JSON.stringify({ success: false, error: error instanceof Error ? error.message : "fetch failed" }),
-      { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      { status: 502, headers: { ...corsFor(req), "Content-Type": "application/json" } });
   }
 });
